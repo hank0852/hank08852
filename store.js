@@ -1,4 +1,4 @@
-(function (root, factory) {
+(function(root, factory) {
   'use strict';
 
   const api = factory();
@@ -7,12 +7,15 @@
   } else {
     root.GameDailyStore = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function() {
   'use strict';
 
   const STORAGE_KEY = 'game-daily-hub:v1';
   const THEMES = ['genshin', 'starrail', 'zzz', 'wuwa'];
-  const DEFAULT_TITLES = { daily: 'デイリーミッション', login: 'ログイン' };
+  const DEFAULT_TITLES = {
+    daily: 'デイリーミッション',
+    login: 'ログイン'
+  };
   let fallbackSequence = 0;
 
   function localDate(date) {
@@ -42,9 +45,11 @@
   }
 
   function hasExactKeys(value, keys) {
-    return value !== null && typeof value === 'object' && !Array.isArray(value)
-      && Object.keys(value).length === keys.length
-      && keys.every(function (key) { return Object.prototype.hasOwnProperty.call(value, key); });
+    return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+      Object.keys(value).length === keys.length &&
+      keys.every(function(key) {
+        return Object.prototype.hasOwnProperty.call(value, key);
+      });
   }
 
   function validDate(value) {
@@ -55,8 +60,8 @@
   }
 
   function validText(value, maximum) {
-    return typeof value === 'string' && value.length > 0 && value.length <= maximum
-      && value === value.trim();
+    return typeof value === 'string' && value.length > 0 && value.length <= maximum &&
+      value === value.trim();
   }
 
   function invalidData(detail) {
@@ -72,15 +77,16 @@
     }
     const ids = new Set();
     const names = new Set();
+
     function validateId(id) {
       if (typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(id) || ids.has(id)) {
         throw invalidData('識別番号が不正です');
       }
       ids.add(id);
     }
-    data.games.forEach(function (game) {
-      if (!hasExactKeys(game, ['id', 'name', 'theme', 'tasks']) || !validText(game.name, 80)
-          || !THEMES.includes(game.theme) || !Array.isArray(game.tasks)) {
+    data.games.forEach(function(game) {
+      if (!hasExactKeys(game, ['id', 'name', 'theme', 'tasks']) || !validText(game.name, 80) ||
+        !THEMES.includes(game.theme) || !Array.isArray(game.tasks)) {
         throw invalidData('ゲーム情報が不正です');
       }
       validateId(game.id);
@@ -88,9 +94,10 @@
       names.add(normalized(game.name));
       const titles = new Set();
       const defaults = new Set();
-      game.tasks.forEach(function (task) {
-        if (!hasExactKeys(task, ['id', 'title', 'kind', 'completedOn']) || !validText(task.title, 100)
-            || !['daily', 'login', 'custom'].includes(task.kind) || !validDate(task.completedOn)) {
+      game.tasks.forEach(function(task) {
+        if (!hasExactKeys(task, ['id', 'title', 'kind', 'completedOn']) || !validText(task.title,
+            100) ||
+          !['daily', 'login', 'custom'].includes(task.kind) || !validDate(task.completedOn)) {
           throw invalidData('タスク情報が不正です');
         }
         validateId(task.id);
@@ -110,7 +117,9 @@
 
   function createStore(options) {
     const storage = options && options.storage;
-    const now = options && options.now ? options.now : function () { return new Date(); };
+    const now = options && options.now ? options.now : function() {
+      return new Date();
+    };
     if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
       throw new Error('ブラウザーの保存機能を利用できません。');
     }
@@ -118,7 +127,10 @@
 
     function read() {
       const raw = storage.getItem(STORAGE_KEY);
-      if (raw === null) return { version: 1, games: [] };
+      if (raw === null) return {
+        version: 1,
+        games: []
+      };
       let data;
       try {
         data = JSON.parse(raw);
@@ -134,28 +146,35 @@
 
     function newId(data, prefix) {
       const used = new Set();
-      data.games.forEach(function (game) {
+      data.games.forEach(function(game) {
         used.add(game.id);
-        game.tasks.forEach(function (task) { used.add(task.id); });
+        game.tasks.forEach(function(task) {
+          used.add(task.id);
+        });
       });
       let id;
       do {
-        const suffix = typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID === 'function'
-          ? globalThis.crypto.randomUUID()
-          : `${Date.now().toString(36)}_${(++fallbackSequence).toString(36)}_${Math.random().toString(36).slice(2)}`;
+        const suffix = typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID ===
+          'function' ?
+          globalThis.crypto.randomUUID() :
+          `${Date.now().toString(36)}_${(++fallbackSequence).toString(36)}_${Math.random().toString(36).slice(2)}`;
         id = `${prefix}_${suffix}`;
       } while (used.has(id));
       return id;
     }
 
     function gameById(data, gameId) {
-      const game = data.games.find(function (item) { return item.id === gameId; });
+      const game = data.games.find(function(item) {
+        return item.id === gameId;
+      });
       if (!game) throw new Error('ゲームが見つかりません。ページを更新してください。');
       return game;
     }
 
     function taskById(game, taskId) {
-      const task = game.tasks.find(function (item) { return item.id === taskId; });
+      const task = game.tasks.find(function(item) {
+        return item.id === taskId;
+      });
       if (!task) throw new Error('タスクが見つかりません。ページを更新してください。');
       return task;
     }
@@ -171,13 +190,25 @@
       const selectedTheme = theme === undefined ? 'genshin' : theme;
       if (!THEMES.includes(selectedTheme)) throw new Error('カードのカラーを選び直してください。');
       const data = read();
-      if (data.games.some(function (game) { return normalized(game.name) === normalized(title); })) {
+      if (data.games.some(function(game) {
+          return normalized(game.name) === normalized(title);
+        })) {
         throw new Error('同じ名前のゲームは登録済みです。');
       }
-      const game = { id: newId(data, 'game'), name: title, theme: selectedTheme, tasks: [] };
+      const game = {
+        id: newId(data, 'game'),
+        name: title,
+        theme: selectedTheme,
+        tasks: []
+      };
       data.games.push(game);
-      ['daily', 'login'].forEach(function (kind) {
-        game.tasks.push({ id: newId(data, 'task'), title: DEFAULT_TITLES[kind], kind: kind, completedOn: null });
+      ['daily', 'login'].forEach(function(kind) {
+        game.tasks.push({
+          id: newId(data, 'task'),
+          title: DEFAULT_TITLES[kind],
+          kind: kind,
+          completedOn: null
+        });
       });
       save(data);
       return game;
@@ -194,10 +225,17 @@
       const taskTitle = cleanText(title, 'タスク名', 100);
       const data = read();
       const game = gameById(data, gameId);
-      if (game.tasks.some(function (task) { return normalized(task.title) === normalized(taskTitle); })) {
+      if (game.tasks.some(function(task) {
+          return normalized(task.title) === normalized(taskTitle);
+        })) {
         throw new Error('同じ名前のタスクは登録済みです。');
       }
-      const task = { id: newId(data, 'task'), title: taskTitle, kind: 'custom', completedOn: null };
+      const task = {
+        id: newId(data, 'task'),
+        title: taskTitle,
+        kind: 'custom',
+        completedOn: null
+      };
       game.tasks.push(task);
       save(data);
       return task;
@@ -220,8 +258,20 @@
       return save(data);
     }
 
-    return { read, addGame, removeGame, addTask, removeTask, setTaskCompleted, getToday };
+    return {
+      read,
+      addGame,
+      removeGame,
+      addTask,
+      removeTask,
+      setTaskCompleted,
+      getToday
+    };
   }
 
-  return { STORAGE_KEY, createStore, localDate };
+  return {
+    STORAGE_KEY,
+    createStore,
+    localDate
+  };
 });

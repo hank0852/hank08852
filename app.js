@@ -3,10 +3,22 @@
   'use strict';
 
   const themes = {
-    genshin: { label: '森', mark: '✧' },
-    starrail: { label: '宇宙', mark: '✦' },
-    zzz: { label: '街', mark: 'ϟ' },
-    wuwa: { label: '海', mark: '≋' },
+    genshin: {
+      label: '森',
+      mark: '✧'
+    },
+    starrail: {
+      label: '宇宙',
+      mark: '✦'
+    },
+    zzz: {
+      label: '街',
+      mark: 'ϟ'
+    },
+    wuwa: {
+      label: '海',
+      mark: '≋'
+    },
   };
   let store;
   let currentState;
@@ -49,20 +61,23 @@
     const banner = document.getElementById('storage-error');
     if (banner) {
       const message = error && error.message;
-      banner.textContent = error && error.name === 'QuotaExceededError'
-        ? '保存容量が不足しています。変更は保存されていません。ブラウザーの空き容量を確認してください。'
-        : error && error.name === 'SecurityError'
-          ? 'このブラウザーではデータを保存できません。サイトの保存設定を確認してください。'
-          : message && /[ぁ-んァ-ン一-龯]/.test(message)
-            ? message
-            : '保存できませんでした。ブラウザーの保存設定を確認してください。';
+      banner.textContent = error && error.name === 'QuotaExceededError' ?
+        '保存容量が不足しています。変更は保存されていません。ブラウザーの空き容量を確認してください。' :
+        error && error.name === 'SecurityError' ?
+        'このブラウザーではデータを保存できません。サイトの保存設定を確認してください。' :
+        message && /[ぁ-んァ-ン一-龯]/.test(message) ?
+        message :
+        '保存できませんでした。ブラウザーの保存設定を確認してください。';
       banner.hidden = false;
     }
   }
 
   function clearError() {
     const banner = document.getElementById('storage-error');
-    if (banner) { banner.hidden = true; banner.textContent = ''; }
+    if (banner) {
+      banner.hidden = true;
+      banner.textContent = '';
+    }
   }
 
   function done(task, date = displayedDate) {
@@ -72,8 +87,15 @@
   function summary(state, date) {
     const tasks = state.games.flatMap(game => game.tasks);
     const completed = tasks.filter(task => done(task, date)).length;
-    const logged = state.games.filter(game => game.tasks.some(task => task.kind === 'login' && done(task, date))).length;
-    return { total: tasks.length, completed, logged, remaining: tasks.length - completed, percent: tasks.length ? Math.round(completed / tasks.length * 100) : 0 };
+    const logged = state.games.filter(game => game.tasks.some(task => task.kind === 'login' && done(task,
+      date))).length;
+    return {
+      total: tasks.length,
+      completed,
+      logged,
+      remaining: tasks.length - completed,
+      percent: tasks.length ? Math.round(completed / tasks.length * 100) : 0
+    };
   }
 
   function emptyState(title, description, actionText, href) {
@@ -87,7 +109,8 @@
 
   function progress(game) {
     const completed = game.tasks.filter(task => done(task)).length;
-    const track = element('div', `progress-track${completed === game.tasks.length ? ' progress-success' : ''}`);
+    const track = element('div',
+      `progress-track${completed === game.tasks.length ? ' progress-success' : ''}`);
     track.setAttribute('role', 'progressbar');
     track.setAttribute('aria-label', `${game.name} の今日の進捗`);
     track.setAttribute('aria-valuemin', '0');
@@ -119,7 +142,8 @@
     checkbox.dataset.taskId = task.id;
     checkbox.dataset.focusKey = `check-${game.id}-${task.id}`;
     const content = element('span', 'task-content');
-    const detail = dashboard ? game.name : task.kind === 'login' ? '今日ログインしたらチェック' : task.kind === 'daily' ? 'ゲーム内のデイリー目標を達成したらチェック' : '自分で追加した毎日のタスク';
+    const detail = dashboard ? game.name : task.kind === 'login' ? '今日ログインしたらチェック' : task.kind === 'daily' ?
+      'ゲーム内のデイリー目標を達成したらチェック' : '自分で追加した毎日のタスク';
     content.append(element('strong', '', task.title), element('small', '', detail));
     label.append(checkbox, content);
     row.append(label);
@@ -141,11 +165,14 @@
     reminders.replaceChildren();
     if (!state.games.length) {
       setText('hero-summary', '好きなゲームを登録して、自分だけのチェックリストを始めましょう。');
-      list.append(emptyState('最初のゲームを登録しましょう', 'ゲームごとに「デイリーミッション」と「ログイン」が用意されます。', 'ゲームを追加', 'games.html#add-game-form'));
+      list.append(emptyState('最初のゲームを登録しましょう', 'ゲームごとに「デイリーミッション」と「ログイン」が用意されます。', 'ゲームを追加',
+        'games.html#add-game-form'));
       reminders.append(element('p', 'inline-note', 'ゲームを追加すると、今日のログイン状況をここで確認できます。'));
       return;
     }
-    setText('hero-summary', stats.remaining ? `未ログインは ${state.games.length - stats.logged} ゲーム、残りのタスクは ${stats.remaining} 件。自分のペースで進めましょう。` : '今日のタスクはすべて完了！あとは好きな時間を楽しみましょう。');
+    setText('hero-summary', stats.remaining ?
+      `未ログインは ${state.games.length - stats.logged} ゲーム、残りのタスクは ${stats.remaining} 件。自分のペースで進めましょう。` :
+      '今日のタスクはすべて完了！あとは好きな時間を楽しみましょう。');
     for (const game of state.games) {
       for (const task of game.tasks) {
         if (!done(task)) list.append(taskItem(game, task, true));
@@ -163,7 +190,8 @@
       }
     }
     if (!stats.remaining) list.append(emptyState('今日のタスクは完了です', 'おつかれさまでした。チェックは次の日に自動で切り替わります。'));
-    if (stats.logged === state.games.length) reminders.append(element('p', 'inline-note', 'すべてのゲームにログイン済みです。'));
+    if (stats.logged === state.games.length) reminders.append(element('p', 'inline-note',
+      'すべてのゲームにログイン済みです。'));
   }
 
   function renderGames(state) {
@@ -182,12 +210,15 @@
       const image = element('img');
       image.src = `assets/${game.theme}.svg`;
       image.alt = `${themes[game.theme].label}をテーマにしたイラスト`;
-      const badge = element('span', `badge ${complete === game.tasks.length ? 'badge-success' : 'badge-dark'}`, complete === game.tasks.length ? '今日のタスク完了' : logged ? 'ログイン済み' : '未ログイン');
+      const badge = element('span',
+        `badge ${complete === game.tasks.length ? 'badge-success' : 'badge-dark'}`, complete === game
+        .tasks.length ? '今日のタスク完了' : logged ? 'ログイン済み' : '未ログイン');
       cover.append(image, badge);
       const body = element('div', 'game-body');
       body.append(gameHeading(game));
       const count = element('div', 'game-progress');
-      count.append(element('span', '', '今日のタスク'), element('strong', '', `${complete} / ${game.tasks.length}`));
+      count.append(element('span', '', '今日のタスク'), element('strong', '',
+        `${complete} / ${game.tasks.length}`));
       const actions = element('div', 'game-actions');
       const remove = button('ゲームを削除', 'remove-game', game.id);
       remove.setAttribute('aria-label', `${game.name} を削除`);
@@ -201,7 +232,8 @@
   function renderTasks(state, stats) {
     const list = document.getElementById('tasks-list');
     if (!list) return;
-    setText('tasks-summary', `今日の完了：${stats.completed} / ${stats.total} 件（${stats.percent}%）・残り ${stats.remaining} 件`);
+    setText('tasks-summary',
+      `今日の完了：${stats.completed} / ${stats.total} 件（${stats.percent}%）・残り ${stats.remaining} 件`);
     const jumps = document.getElementById('task-jump-links');
     list.replaceChildren();
     if (jumps) jumps.replaceChildren();
@@ -220,7 +252,9 @@
       panel.id = `game-${game.id}`;
       panel.setAttribute('aria-label', `${game.name} のタスク`);
       const heading = element('div', 'panel-heading');
-      heading.append(gameHeading(game), element('span', `badge${complete === game.tasks.length ? ' badge-success' : ''}`, `${complete} / ${game.tasks.length} 完了`));
+      heading.append(gameHeading(game), element('span',
+        `badge${complete === game.tasks.length ? ' badge-success' : ''}`,
+        `${complete} / ${game.tasks.length} 完了`));
       const rows = element('div', 'task-list');
       for (const task of game.tasks) rows.append(taskItem(game, task));
       const form = element('form', 'custom-task-form');
@@ -248,11 +282,18 @@
   }
 
   function captureInputs() {
-    const drafts = new Map(Array.from(document.querySelectorAll('.custom-task-form input'), input => [input.dataset.focusKey, input.value]));
+    const drafts = new Map(Array.from(document.querySelectorAll('.custom-task-form input'), input => [input
+      .dataset.focusKey, input.value
+    ]));
     const active = document.activeElement;
     const key = active && active.dataset.focusKey;
-    const selection = active && active.type === 'text' ? [active.selectionStart, active.selectionEnd] : null;
-    return { drafts, key, selection };
+    const selection = active && active.type === 'text' ? [active.selectionStart, active.selectionEnd] :
+    null;
+    return {
+      drafts,
+      key,
+      selection
+    };
   }
 
   function restoreInputs(saved, fallbackKey) {
@@ -260,9 +301,12 @@
       if (saved.drafts.has(input.dataset.focusKey)) input.value = saved.drafts.get(input.dataset.focusKey);
     }
     const nodes = Array.from(document.querySelectorAll('[data-focus-key]'));
-    const target = nodes.find(node => node.dataset.focusKey === saved.key) || nodes.find(node => node.dataset.focusKey === fallbackKey);
+    const target = nodes.find(node => node.dataset.focusKey === saved.key) || nodes.find(node => node
+      .dataset.focusKey === fallbackKey);
     if (target) {
-      target.focus({ preventScroll: true });
+      target.focus({
+        preventScroll: true
+      });
       if (saved.selection && target.type === 'text') target.setSelectionRange(...saved.selection);
     }
   }
@@ -276,14 +320,24 @@
     } catch (error) {
       storageFailed = true;
       showError(error);
-      document.querySelectorAll('main form button, main input[type="checkbox"]').forEach(node => { node.disabled = true; });
+      document.querySelectorAll('main form button, main input[type="checkbox"]').forEach(node => {
+        node.disabled = true;
+      });
       return false;
     }
-    document.querySelectorAll('main form button').forEach(node => { node.disabled = false; });
+    document.querySelectorAll('main form button').forEach(node => {
+      node.disabled = false;
+    });
     const stats = summary(currentState, displayedDate);
-    for (const node of document.querySelectorAll('[data-game-count]')) node.textContent = String(currentState.games.length);
-    for (const node of document.querySelectorAll('[data-pending-count]')) node.textContent = String(stats.remaining);
-    setText('current-date', new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date()));
+    for (const node of document.querySelectorAll('[data-game-count]')) node.textContent = String(
+      currentState.games.length);
+    for (const node of document.querySelectorAll('[data-pending-count]')) node.textContent = String(stats
+      .remaining);
+    setText('current-date', new Intl.DateTimeFormat('ja-JP', {
+      month: 'long',
+      day: 'numeric',
+      weekday: 'short'
+    }).format(new Date()));
     setText('completed-count', stats.completed);
     setText('task-count', stats.total);
     setText('logged-count', stats.logged);
@@ -321,7 +375,8 @@
         event.preventDefault();
         const input = form.elements.gameName;
         const name = input.value.trim();
-        if (mutate(() => store.addGame(name, form.elements.theme.value), `「${name}」を追加しました。基本タスクは2件です。`)) {
+        if (mutate(() => store.addGame(name, form.elements.theme.value),
+          `「${name}」を追加しました。基本タスクは2件です。`)) {
           form.reset();
           input.focus();
         }
@@ -347,7 +402,8 @@
       const index = keys.indexOf(input);
       const neighbor = keys[index + 1] || keys[index - 1];
       const fallback = neighbor ? neighbor.dataset.focusKey : null;
-      mutate(() => store.setTaskCompleted(input.dataset.gameId, input.dataset.taskId, checked), checked ? '完了として保存しました。' : '未完了に戻しました。', fallback);
+      mutate(() => store.setTaskCompleted(input.dataset.gameId, input.dataset.taskId, checked),
+        checked ? '完了として保存しました。' : '未完了に戻しました。', fallback);
     });
 
     document.addEventListener('click', event => {
@@ -357,12 +413,14 @@
       if (!game) return;
       if (target.dataset.action === 'remove-game') {
         if (!window.confirm(`「${game.name}」と、このゲームのタスクを削除しますか？`)) return;
-        if (mutate(() => store.removeGame(game.id), `「${game.name}」を削除しました。`)) document.querySelector('#add-game-form input')?.focus();
+        if (mutate(() => store.removeGame(game.id), `「${game.name}」を削除しました。`)) document.querySelector(
+          '#add-game-form input')?.focus();
       }
       if (target.dataset.action === 'remove-task') {
         const task = game.tasks.find(item => item.id === target.dataset.taskId);
         if (!task || !window.confirm(`「${task.title}」を削除しますか？`)) return;
-        mutate(() => store.removeTask(game.id, task.id), `「${task.title}」を削除しました。`, `new-task-${game.id}`);
+        mutate(() => store.removeTask(game.id, task.id), `「${task.title}」を削除しました。`,
+          `new-task-${game.id}`);
       }
     });
 
@@ -374,8 +432,12 @@
       if (event.key === GameDailyStore.STORAGE_KEY || event.key === null) refresh();
     });
     window.addEventListener('focus', refresh);
-    window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) refresh();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refresh();
+    });
     window.setInterval(() => {
       if (!storageFailed && store.getToday() !== displayedDate && refresh()) {
         announce('新しい日になりました。今日のチェックをリセットしました。');
@@ -384,16 +446,23 @@
   }
 
   try {
-    store = GameDailyStore.createStore({ storage: window.localStorage });
+    store = GameDailyStore.createStore({
+      storage: window.localStorage
+    });
     setupHandlers();
     if (render() && window.location.hash) {
       let anchor = window.location.hash.slice(1);
-      try { anchor = decodeURIComponent(anchor); } catch { /* 無効なアンカーは無視します。 */ }
+      try {
+        anchor = decodeURIComponent(anchor);
+      } catch {
+        /* 無効なアンカーは無視します。 */ }
       const target = document.getElementById(anchor);
       if (target) requestAnimationFrame(() => target.scrollIntoView());
     }
   } catch (error) {
     showError(error);
-    document.querySelectorAll('main form button').forEach(node => { node.disabled = true; });
+    document.querySelectorAll('main form button').forEach(node => {
+      node.disabled = true;
+    });
   }
 })();
