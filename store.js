@@ -12,15 +12,15 @@
 
   const STORAGE_KEY = 'game-daily-hub:v1';
   const DEFAULT_THEMES = [
-    { id: 'genshin', name: '森' },
-    { id: 'starrail', name: '宇宙' },
-    { id: 'zzz', name: '街' },
-    { id: 'wuwa', name: '海' }
+    { id: 'genshin', name: 'スマホゲーム', art: 'mobile' },
+    { id: 'starrail', name: 'MMORPG', art: 'mmorpg' },
+    { id: 'zzz', name: 'アクション', art: 'action' },
+    { id: 'wuwa', name: 'ストラテジー', art: 'strategy' }
   ];
 
   function initialState(games) {
     return {
-      version: 2,
+      version: 3,
       themes: DEFAULT_THEMES.map(theme => ({ ...theme })),
       games
     };
@@ -46,13 +46,15 @@
     return value.normalize('NFKC').trim().toLowerCase();
   }
 
+  class InputError extends Error {}
+
   function cleanText(value, label, maximum) {
     if (typeof value !== 'string' || !value.trim()) {
-      throw new Error(`${label}を入力してください。`);
+      throw new InputError(`${label}を入力してください。`);
     }
     const result = value.trim();
     if (result.length > maximum) {
-      throw new Error(`${label}は${maximum}文字以内で入力してください。`);
+      throw new InputError(`${label}は${maximum}文字以内で入力してください。`);
     }
     return result;
   }
@@ -81,26 +83,50 @@
     return new Error(`保存データを読み込めません（${detail}）。元のデータは変更していません。`);
   }
 
+  const oldNames = new Map([
+    ['genshin', '森'], ['starrail', '宇宙'], ['zzz', '街'], ['wuwa', '海']
+  ]);
+  const artKeys = new Set(DEFAULT_THEMES.map(theme => theme.art));
+
+  function migrateThemes(data) {
+    // Reserve existing names, including custom names that match a new default.
+    const taken = new Set(data.themes.map(theme => normalized(theme.name)));
+    const themes = data.themes.map(theme => {
+      const preset = DEFAULT_THEMES.find(item => item.id === theme.id);
+      let name = theme.name;
+      if (preset && name === oldNames.get(theme.id)) {
+        name = preset.name;
+        for (let suffix = 2; taken.has(normalized(name)); suffix++) {
+          name = `${preset.name} (${suffix})`;
+        }
+        taken.add(normalized(name));
+      }
+      return { ...theme, name, art: preset?.art || 'mobile' };
+    });
+    return { ...data, version: 3, themes };
+  }
+
   function validate(data) {
-    if (data && typeof data === 'object' && 'version' in data && data.version !== 2) {
+    if (data && typeof data === 'object' && 'version' in data && ![2, 3].includes(data.version)) {
       throw invalidData('未対応のバージョン');
     }
-    if (!hasExactKeys(data, ['version', 'themes', 'games']) || data.version !== 2 ||
+    if (!hasExactKeys(data, ['version', 'themes', 'games']) ||
       !Array.isArray(data.themes) || !Array.isArray(data.games)) {
       throw invalidData('データ形式が不正です');
     }
     const themeIds = new Set();
     const themeNames = new Set();
     for (const theme of data.themes) {
-      if (!hasExactKeys(theme, ['id', 'name']) || typeof theme.id !== 'string' ||
+      if (!hasExactKeys(theme, data.version === 2 ? ['id', 'name'] : ['id', 'name', 'art']) ||
+        (data.version === 3 && !artKeys.has(theme.art)) || typeof theme.id !== 'string' ||
         !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(theme.id) || themeIds.has(theme.id) ||
         !validText(theme.name, 80) || themeNames.has(normalized(theme.name))) {
-        throw invalidData('テーマ情報が不正です');
+        throw invalidData('ジャンル情報が不正です');
       }
       themeIds.add(theme.id);
       themeNames.add(normalized(theme.name));
     }
-    if (!DEFAULT_THEMES.every(theme => themeIds.has(theme.id))) throw invalidData('基本テーマが不足しています');
+    if (!DEFAULT_THEMES.every(theme => themeIds.has(theme.id))) throw invalidData('基本ジャンルが不足しています');
 
     const ids = new Set();
     const names = new Set();
@@ -142,6 +168,59 @@
     return data;
   }
 
+  // Each browser mutation reads and commits the same record in one transaction.
+  // The legacy localStorage record is used only until the first successful commit.
+  function createBrowserStore(options) {
+    const { storage, now } = options;
+    const connection = new Promise((resolve, reject) => {
+      const open = indexedDB.open('game-daily-hub', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('state');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
+    });
+
+    async function run(method, args, mode) {
+      const db = await connection;
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('state', mode);
+        const records = tx.objectStore('state');
+        const request = records.get(STORAGE_KEY);
+        let result;
+        let failure;
+        request.onsuccess = () => {
+          try {
+            const model = createStore({
+              now,
+              storage: {
+                getItem: () => request.result ?? storage.getItem(STORAGE_KEY),
+                setItem: (key, value) => records.put(value, key)
+              }
+            });
+            result = model[method](...args);
+          } catch (error) {
+            failure = error;
+            tx.abort();
+          }
+        };
+        tx.oncomplete = () => resolve(result);
+        tx.onabort = () => reject(failure || tx.error || new Error('保存に失敗しました。'));
+      });
+    }
+
+    const store = {
+      read: () => run('read', [], 'readonly'),
+      getToday: () => localDate(now ? now() : new Date())
+    };
+    for (const method of ['addGame', 'removeGame', 'saveTheme', 'addTask', 'removeTask', 'setTaskCompleted']) {
+      store[method] = (...args) => run(method, args, 'readwrite');
+    }
+    return store;
+  }
+
   function createStore(options) {
     const storage = options && options.storage;
     const now = options && options.now ? options.now : function() {
@@ -164,7 +243,8 @@
       if (hasExactKeys(data, ['version', 'games']) && data.version === 1) {
         data = initialState(data.games);
       }
-      return validate(data);
+      validate(data);
+      return data.version === 2 ? migrateThemes(data) : data;
     }
 
     function getToday() {
@@ -212,20 +292,22 @@
       return data;
     }
 
-    function saveTheme(name, id) {
-      const title = cleanText(name, 'テーマ名', 80);
+    function saveTheme(name, id, art) {
+      const title = cleanText(name, 'ジャンル名', 80);
       const data = read();
+      if (art !== undefined && !artKeys.has(art)) throw new InputError('ジャンルの画像を選び直してください。');
       if (data.themes.some(theme => theme.id !== id && normalized(theme.name) === normalized(title))) {
-        throw new Error('同じ名前のテーマは登録済みです。');
+        throw new InputError('同じ名前のジャンルは登録済みです。');
       }
       let theme;
       if (id === undefined) {
-        theme = { id: newId(data, 'theme'), name: title };
+        theme = { id: newId(data, 'theme'), name: title, art: art || 'mobile' };
         data.themes.push(theme);
       } else {
         theme = data.themes.find(item => item.id === id);
-        if (!theme) throw new Error('カードのテーマを選び直してください。');
+        if (!theme) throw new Error('カードのジャンルを選び直してください。');
         theme.name = title;
+        if (art !== undefined) theme.art = art;
       }
       save(data);
       return theme;
@@ -235,11 +317,11 @@
       const title = cleanText(name, 'ゲーム名', 80);
       const selectedTheme = theme === undefined ? 'genshin' : theme;
       const data = read();
-      if (!data.themes.some(item => item.id === selectedTheme)) throw new Error('カードのテーマを選び直してください。');
+      if (!data.themes.some(item => item.id === selectedTheme)) throw new Error('カードのジャンルを選び直してください。');
       if (data.games.some(function(game) {
           return normalized(game.name) === normalized(title);
         })) {
-        throw new Error('同じ名前のゲームは登録済みです。');
+        throw new InputError('同じ名前のゲームは登録済みです。');
       }
       const game = {
         id: newId(data, 'game'),
@@ -274,7 +356,7 @@
       if (game.tasks.some(function(task) {
           return normalized(task.title) === normalized(taskTitle);
         })) {
-        throw new Error('同じ名前のタスクは登録済みです。');
+        throw new InputError('同じ名前のタスクは登録済みです。');
       }
       const task = {
         id: newId(data, 'task'),
@@ -304,20 +386,21 @@
       return save(data);
     }
 
-    return {
-      read,
+    const mutations = {
       saveTheme,
       addGame,
       removeGame,
       addTask,
       removeTask,
-      setTaskCompleted,
-      getToday
+      setTaskCompleted
     };
+    return { read, getToday, ...mutations };
   }
 
   return {
     STORAGE_KEY,
+    InputError,
+    createBrowserStore,
     createStore,
     localDate
   };

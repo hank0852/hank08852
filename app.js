@@ -1,19 +1,21 @@
 /* 表示と操作。ゲーム・タスクの入力はすべて textContent で安全に表示します。 */
-(() => {
+(async () => {
   'use strict';
 
-  const themeMarks = new Map([
-    ['genshin', '✧'],
-    ['starrail', '✦'],
-    ['zzz', 'ϟ'],
-    ['wuwa', '≋']
-  ]);
-
-  function artwork(themeId) {
-    return themeMarks.has(themeId) ? themeId : 'genshin';
+  function genreImage(art, className) {
+    const image = element('img', className);
+    image.src = `assets/${art}.webp`;
+    image.alt = '';
+    image.width = 768;
+    image.height = 512;
+    return image;
   }
 
+  let genresById = new Map();
+  const fieldErrors = new Map();
   let store;
+  let updates;
+  const updateKey = `${GameDailyStore.STORAGE_KEY}:updated`;
   let currentState;
   let displayedDate;
   let storageFailed = false;
@@ -33,6 +35,7 @@
   function link(text, href, className) {
     const node = element('a', className, text);
     node.href = href;
+    node.dataset.focusKey = `link-${href}`;
     return node;
   }
 
@@ -118,8 +121,7 @@
 
   function gameHeading(game, themeName) {
     const row = element('div', 'game-name');
-    const art = artwork(game.theme);
-    const icon = element('span', `game-icon icon-${art}`, themeMarks.get(art));
+    const icon = genreImage(genresById.get(game.theme).art, 'game-icon');
     icon.setAttribute('aria-hidden', 'true');
     const copy = element('div');
     copy.append(element('h2', '', game.name));
@@ -159,6 +161,9 @@
     if (!list || !reminders) return;
     list.replaceChildren();
     reminders.replaceChildren();
+    const action = document.getElementById('hero-action');
+    action.href = state.games.length ? 'tasks.html' : 'games.html#add-game-form';
+    action.textContent = state.games.length ? 'タスク一覧へ' : 'ゲームを追加';
     if (!state.games.length) {
       setText('hero-summary', '好きなゲームを登録して、自分だけのチェックリストを始めましょう。');
       list.append(emptyState('最初のゲームを登録しましょう', 'ゲームごとに「デイリーミッション」と「ログイン」が用意されます。', 'ゲームを追加',
@@ -175,8 +180,7 @@
       }
       if (!game.tasks.some(task => task.kind === 'login' && done(task))) {
         const reminder = link('', `tasks.html#game-${game.id}`, 'reminder-link');
-        const art = artwork(game.theme);
-        const icon = element('span', `small-game-icon icon-${art}`, themeMarks.get(art));
+        const icon = genreImage(genresById.get(game.theme).art, 'small-game-icon');
         icon.setAttribute('aria-hidden', 'true');
         const name = element('span', '', game.name);
         name.append(element('small', '', '未ログイン'));
@@ -194,11 +198,25 @@
   function renderGames(state) {
     const list = document.getElementById('games-list');
     if (!list) return;
-    const select = document.getElementById('game-theme');
-    const selectedId = select.value;
-    const themeNames = new Map(state.themes.map(theme => [theme.id, theme.name]));
-    select.replaceChildren(...state.themes.map(theme => new Option(theme.name, theme.id)));
-    if (themeNames.has(selectedId)) select.value = selectedId;
+    const choices = document.getElementById('genre-options');
+    const selected = choices.querySelector(':checked')?.value || state.themes[0].id;
+    choices.replaceChildren(...state.themes.map((genre, index) => {
+      const label = element('label', 'genre-choice');
+      const radio = element('input');
+      radio.type = 'radio';
+      radio.name = 'theme';
+      radio.value = genre.id;
+      radio.defaultChecked = index === 0;
+      radio.checked = genre.id === selected;
+      radio.dataset.focusKey = `genre-${genre.id}`;
+      label.append(radio, genreImage(genre.art), element('span', '', genre.name));
+      return label;
+    }));
+    const editor = document.getElementById('edit-theme');
+    const editing = editor.value;
+    editor.replaceChildren(new Option('新しいジャンルを追加', ''),
+      ...state.themes.map(genre => new Option(genre.name, genre.id)));
+    editor.value = editing;
     list.replaceChildren();
     if (!state.games.length) {
       list.append(emptyState('まだゲームがありません', '上のフォームにゲーム名を入力してください。どんなゲームでも登録できます。'));
@@ -208,17 +226,16 @@
       const complete = game.tasks.filter(task => done(task)).length;
       const logged = game.tasks.some(task => task.kind === 'login' && done(task));
       const card = element('article', 'game-card');
-      const art = artwork(game.theme);
-      const cover = element('div', `game-cover cover-${art}`);
-      const image = element('img');
-      image.src = `assets/${art}.svg`;
-      image.alt = '';
+      const genre = genresById.get(game.theme);
+      const cover = element('div', 'game-cover');
+      const image = genreImage(genre.art);
+      image.loading = 'lazy';
       const badge = element('span',
         `badge ${complete === game.tasks.length ? 'badge-success' : 'badge-dark'}`, complete === game
         .tasks.length ? '今日のタスク完了' : logged ? 'ログイン済み' : '未ログイン');
       cover.append(image, badge);
       const body = element('div', 'game-body');
-      body.append(gameHeading(game, themeNames.get(game.theme)));
+      body.append(gameHeading(game, genre.name));
       const count = element('div', 'game-progress');
       count.append(element('span', '', '今日のタスク'), element('strong', '',
         `${complete} / ${game.tasks.length}`));
@@ -237,6 +254,9 @@
     if (!list) return;
     setText('tasks-summary',
       `今日の完了：${stats.completed} / ${stats.total} 件（${stats.percent}%）・残り ${stats.remaining} 件`);
+    const progress = document.getElementById('daily-progress');
+    progress.max = stats.total || 1;
+    progress.value = stats.completed;
     const jumps = document.getElementById('task-jump-links');
     list.replaceChildren();
     if (jumps) jumps.replaceChildren();
@@ -276,6 +296,7 @@
       input.dataset.focusKey = `new-task-${game.id}`;
       const submit = element('button', 'button button-primary', '追加');
       submit.type = 'submit';
+      submit.dataset.focusKey = `add-task-${game.id}`;
       submit.setAttribute('aria-label', `${game.name} にタスクを追加`);
       field.append(label, input);
       form.append(field, submit);
@@ -314,10 +335,10 @@
     }
   }
 
-  function render(fallbackKey) {
-    const saved = captureInputs();
+  async function render(fallbackKey) {
     try {
-      currentState = store.read();
+      currentState = await store.read();
+      genresById = new Map(currentState.themes.map(genre => [genre.id, genre]));
       displayedDate = store.getToday();
       storageFailed = false;
     } catch (error) {
@@ -331,6 +352,7 @@
     document.querySelectorAll('main form button').forEach(node => {
       node.disabled = false;
     });
+    const saved = captureInputs();
     const stats = summary(currentState, displayedDate);
     for (const node of document.querySelectorAll('[data-game-count]')) node.textContent = String(
       currentState.games.length);
@@ -351,85 +373,138 @@
     renderGames(currentState);
     renderTasks(currentState, stats);
     restoreInputs(saved, fallbackKey);
+    for (const [id, message] of fieldErrors) {
+      const input = document.getElementById(id);
+      if (input) setFieldError(input, message);
+      else fieldErrors.delete(id);
+    }
     return true;
   }
 
-  function mutate(action, message, fallbackKey) {
+  function setFieldError(input, message) {
+    const id = `${input.id}-error`;
+    let note = document.getElementById(id);
+    if (!message) {
+      fieldErrors.delete(input.id);
+      note?.remove();
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+      return;
+    }
+    fieldErrors.set(input.id, message);
+    if (!note) {
+      note = element('p', 'field-error');
+      note.id = id;
+      note.setAttribute('role', 'alert');
+      input.after(note);
+    }
+    note.textContent = message;
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', id);
+  }
+
+  async function mutate(action, message, fallbackKey, inputId) {
     if (storageFailed) return false;
     announce('');
     clearError();
     try {
-      action();
-      if (!render(fallbackKey)) return false;
+      await action();
+      if (updates) updates.postMessage('saved');
+      else {
+        // A storage event wakes other tabs on browsers without BroadcastChannel.
+        try { localStorage.setItem(updateKey, String(Math.random())); } catch { /* Refresh on focus. */ }
+      }
+      if (inputId && document.getElementById(inputId)) setFieldError(document.getElementById(inputId), '');
+      if (!await render(fallbackKey)) return false;
       announce(message);
       return true;
     } catch (error) {
       // 保存に失敗したチェックも、実際に保存済みの状態に戻します。
-      render(fallbackKey);
-      showError(error);
+      await render(fallbackKey);
+      const input = inputId && document.getElementById(inputId);
+      if (input && error instanceof GameDailyStore.InputError) {
+        setFieldError(input, error.message);
+        input.focus();
+      } else {
+        showError(error);
+      }
       return false;
     }
   }
 
+  function loadGenreEditor() {
+    const form = document.getElementById('theme-form');
+    const genre = genresById.get(form.elements.editTheme.value);
+    form.elements.themeName.value = genre?.name || '';
+    form.elements.art.value = genre?.art || 'mobile';
+    setFieldError(form.elements.themeName, '');
+    setText('save-genre', genre ? '変更を保存' : 'ジャンルを追加');
+  }
+
   function setupHandlers() {
-    document.addEventListener('submit', event => {
+    document.addEventListener('input', event => {
+      const input = event.target;
+      if (fieldErrors.has(input.id)) setFieldError(input, '');
+    });
+
+    document.addEventListener('submit', async event => {
       const form = event.target;
+      event.preventDefault();
       if (form.id === 'add-game-form') {
-        event.preventDefault();
         const input = form.elements.gameName;
         const name = input.value.trim();
-        if (mutate(() => store.addGame(name, form.elements.theme.value),
-          `「${name}」を追加しました。基本タスクは2件です。`)) {
-          form.reset();
+        const genreId = form.elements.theme.value;
+        if (await mutate(() => store.addGame(name, genreId),
+          `「${name}」を追加しました。基本タスクは2件です。`, null, input.id)) {
+          if (input.value.trim() === name) input.value = '';
           input.focus();
         }
       } else if (form.id === 'theme-form') {
-        event.preventDefault();
         const input = form.elements.themeName;
-        const select = document.getElementById('game-theme');
-        const rename = event.submitter?.value === 'rename';
-        let theme;
-        if (mutate(() => {
-          theme = store.saveTheme(input.value, rename ? select.value : undefined);
-        }, rename ? 'テーマ名を変更しました。' : 'テーマを追加しました。')) {
-          select.value = theme.id;
-          form.reset();
-          select.focus();
+        const name = input.value.trim();
+        const id = form.elements.editTheme.value || undefined;
+        const art = form.elements.art.value;
+        let saved;
+        if (await mutate(async () => {
+          saved = await store.saveTheme(name, id, art);
+        }, id ? 'ジャンルを更新しました。' : 'ジャンルを追加しました。', null, input.id)) {
+          form.elements.editTheme.value = saved.id;
+          loadGenreEditor();
+          document.getElementById('add-game-form').elements.theme.value = saved.id;
         }
       } else if (form.matches('.custom-task-form')) {
-        event.preventDefault();
         const input = form.elements.taskName;
         const title = input.value.trim();
         const gameId = form.dataset.gameId;
-        const value = input.value;
-        input.value = '';
-        if (!mutate(() => store.addTask(gameId, title), `「${title}」を追加しました。`, `new-task-${gameId}`)) {
-          const replacement = document.getElementById(`task-input-${gameId}`);
-          if (replacement) replacement.value = value;
+        if (await mutate(() => store.addTask(gameId, title), `「${title}」を追加しました。`,
+          `new-task-${gameId}`, input.id)) {
+          const field = document.getElementById(input.id);
+          if (field && field.value.trim() === title) field.value = '';
         }
       }
     });
 
     document.addEventListener('change', event => {
       const input = event.target;
+      if (input.id === 'edit-theme') loadGenreEditor();
       if (!input.matches('input[type="checkbox"][data-task-id]')) return;
       const checked = input.checked;
       const keys = Array.from(document.querySelectorAll('input[type="checkbox"][data-task-id]'));
       const index = keys.indexOf(input);
       const neighbor = keys[index + 1] || keys[index - 1];
-      const fallback = neighbor ? neighbor.dataset.focusKey : null;
+      const fallback = neighbor ? neighbor.dataset.focusKey : 'all-tasks';
       mutate(() => store.setTaskCompleted(input.dataset.gameId, input.dataset.taskId, checked),
         checked ? '完了として保存しました。' : '未完了に戻しました。', fallback);
     });
 
-    document.addEventListener('click', event => {
+    document.addEventListener('click', async event => {
       const target = event.target.closest('button[data-action]');
       if (!target || !currentState) return;
       const game = currentState.games.find(item => item.id === target.dataset.gameId);
       if (!game) return;
       if (target.dataset.action === 'remove-game') {
         if (!window.confirm(`「${game.name}」と、このゲームのタスクを削除しますか？`)) return;
-        if (mutate(() => store.removeGame(game.id), `「${game.name}」を削除しました。`)) document.querySelector(
+        if (await mutate(() => store.removeGame(game.id), `「${game.name}」を削除しました。`)) document.querySelector(
           '#add-game-form input')?.focus();
       }
       if (target.dataset.action === 'remove-task') {
@@ -444,8 +519,12 @@
       clearError();
       return render();
     };
+    if ('BroadcastChannel' in window) {
+      updates = new BroadcastChannel(updateKey);
+      updates.onmessage = refresh;
+    }
     window.addEventListener('storage', event => {
-      if (event.key === GameDailyStore.STORAGE_KEY || event.key === null) refresh();
+      if (event.key === updateKey || event.key === GameDailyStore.STORAGE_KEY || event.key === null) refresh();
     });
     window.addEventListener('focus', refresh);
     window.addEventListener('pageshow', event => {
@@ -454,19 +533,19 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) refresh();
     });
-    window.setInterval(() => {
-      if (!storageFailed && store.getToday() !== displayedDate && refresh()) {
+    window.setInterval(async () => {
+      if (!storageFailed && store.getToday() !== displayedDate && await refresh()) {
         announce('新しい日になりました。今日のチェックをリセットしました。');
       }
     }, 1000);
   }
 
   try {
-    store = GameDailyStore.createStore({
+    store = GameDailyStore.createBrowserStore({
       storage: window.localStorage
     });
     setupHandlers();
-    if (render() && window.location.hash) {
+    if (await render() && window.location.hash) {
       let anchor = window.location.hash.slice(1);
       try {
         anchor = decodeURIComponent(anchor);

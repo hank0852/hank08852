@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="毎日のゲームのログインとタスクを、まとめてチェック。">
-    <meta name="theme-color" content="#1c2036">
+    <meta name="theme-color" content="#101b29">
     <title>今日のまとめ · Game Daily Hub</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
@@ -27,10 +27,9 @@
           </span>
           <span>
             Game Daily
-            <span class="brand-sub">H U B</span>
+            <span class="brand-sub">HUB</span>
           </span>
         </a>
-        <p class="nav-label">毎日のゲーム習慣</p>
         <nav class="main-nav" aria-label="ページ">
           <a class="nav-link active" aria-current="page" href="index.html">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -67,7 +66,6 @@
           </p>
           <div class="profile">
             <span id="current-date">今日</span>
-            <span class="avatar" aria-hidden="true">P</span>
           </div>
         </header>
         <div id="app-message" class="app-message" role="status" aria-live="polite"></div>
@@ -79,40 +77,16 @@
 
         <div class="page-header">
           <div>
-            <h1>
-              今日のまとめ
-              <span class="heading-star" aria-hidden="true">✦</span>
-            </h1>
+            <h1>今日のまとめ</h1>
           </div>
-          <a class="button button-light" href="tasks.html">
-            タスクを確認
-            <span aria-hidden="true">↗</span>
-          </a>
         </div>
         <section class="hero" aria-labelledby="hero-title">
           <div class="hero-copy">
-            <span class="hero-tag">
-              <span aria-hidden="true"></span>
-              今日のチェックリスト
-            </span>
-            <h2 id="hero-title"></h2>
+            <h2 id="hero-title">今日のチェックリスト</h2>
             <p id="hero-summary">ゲームを追加して、毎日のチェックを始めましょう。</p>
-            <a class="button button-mint" href="tasks.html">
-              今日のタスクへ
-              <span aria-hidden="true">→</span>
-            </a>
+            <a class="button button-primary" href="tasks.html" id="hero-action">タスク一覧へ</a>
           </div>
-          <div class="hero-visual" aria-hidden="true">
-            <div class="orbit orbit-one">
-            </div>
-            <div class="orbit orbit-two">
-            </div>
-            <span class="float-star star-one">✦</span>
-            <span class="float-star star-two">✧</span>
-            <span class="hero-dot"></span>
-            <div class="hero-planet">
-            </div>
-          </div>
+          <img class="hero-art" src="assets/mmorpg.webp" width="768" height="512" alt="">
         </section>
         <section class="stats-grid summary-grid" aria-label="今日の進捗">
           <article class="stat-card">
@@ -168,7 +142,7 @@
             </div>
             <div class="task-list" id="dashboard-tasks">
             </div>
-            <a class="all-tasks-link" href="tasks.html">
+            <a class="all-tasks-link" data-focus-key="all-tasks" href="tasks.html">
               すべてのタスクを見る
               <span aria-hidden="true">→</span>
             </a>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="好きなゲームを追加して、自分だけの毎日のチェックリストを作ろう。">
-    <meta name="theme-color" content="#1c2036">
+    <meta name="theme-color" content="#101b29">
     <title>マイゲーム · Game Daily Hub</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
@@ -27,10 +27,9 @@
           </span>
           <span>
             Game Daily
-            <span class="brand-sub">H U B</span>
+            <span class="brand-sub">HUB</span>
           </span>
         </a>
-        <p class="nav-label">毎日のゲーム習慣</p>
         <nav class="main-nav" aria-label="ページ">
           <a class="nav-link" href="index.html">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -68,7 +67,6 @@
           </p>
           <div class="profile">
             <span id="current-date">今日</span>
-            <span class="avatar" aria-hidden="true">P</span>
           </div>
         </header>
         <div id="app-message" class="app-message" role="status" aria-live="polite"></div>
@@ -80,10 +78,7 @@
 
         <div class="page-header">
           <div>
-            <h1>
-              マイゲーム
-              <span class="heading-dot" aria-hidden="true"></span>
-            </h1>
+            <h1>マイゲーム</h1>
           </div>
           <a class="button button-light" href="tasks.html">
             タスク一覧へ
@@ -98,31 +93,46 @@
             </div>
           </div>
           <form id="add-game-form" class="form-stack">
+            <fieldset class="genre-field">
+              <legend class="field-label">ゲームジャンル</legend>
+              <div id="genre-options" class="genre-options"></div>
+            </fieldset>
             <div class="form-row">
               <div class="form-field">
                 <label class="field-label" for="game-name">ゲーム名</label>
                 <input class="text-input" id="game-name" name="gameName" type="text" maxlength="80"
                   placeholder="例：原神、スプラトゥーン" autocomplete="off" required>
               </div>
-              <div class="form-field theme-field">
-                <label class="field-label" for="game-theme">カードのテーマ</label>
-                <select class="select-input" id="game-theme" name="theme"></select>
+              <button class="button button-primary" type="submit">ゲームを追加</button>
+            </div>
+          </form>
+          <details class="genre-manager">
+            <summary>ジャンルを追加・編集</summary>
+            <form id="theme-form" class="form-stack">
+              <div class="form-field">
+                <label class="field-label" for="edit-theme">編集するジャンル</label>
+                <select class="select-input" id="edit-theme" name="editTheme">
+                  <option value="">新しいジャンルを追加</option>
+                </select>
               </div>
-              <button class="button button-primary" type="submit">
-                <span aria-hidden="true">＋</span>
-                ゲームを追加
-              </button>
-            </div>
-            <p class="inline-note">追加したゲームのタスクは、タスク一覧から自由に増やせます。</p>
-          </form>
-          <form id="theme-form" class="form-row">
-            <div class="form-field">
-              <label class="field-label" for="theme-name">新しいテーマ名</label>
-              <input class="text-input" id="theme-name" name="themeName" type="text" maxlength="80" required>
-            </div>
-            <button class="button button-light" type="submit" value="add">テーマを追加</button>
-            <button class="button button-light" type="submit" value="rename">選択中のテーマを改名</button>
-          </form>
+              <div class="form-row">
+                <div class="form-field">
+                  <label class="field-label" for="theme-name">ジャンル名</label>
+                  <input class="text-input" id="theme-name" name="themeName" type="text" maxlength="80" required>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="genre-art">カードの画像</label>
+                  <select class="select-input" id="genre-art" name="art">
+                    <option value="mobile">スマホゲーム</option>
+                    <option value="mmorpg">MMORPG</option>
+                    <option value="action">アクション</option>
+                    <option value="strategy">ストラテジー</option>
+                  </select>
+                </div>
+                <button class="button button-light" id="save-genre" type="submit">ジャンルを追加</button>
+              </div>
+            </form>
+          </details>
         </section>
         <section aria-labelledby="collection-heading">
           <div class="section-heading">

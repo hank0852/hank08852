@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="デイリーミッション、ログイン、自分で追加したタスクをゲームごとに管理。">
-    <meta name="theme-color" content="#1c2036">
+    <meta name="theme-color" content="#101b29">
     <title>タスク一覧 · Game Daily Hub</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
@@ -27,10 +27,9 @@
           </span>
           <span>
             Game Daily
-            <span class="brand-sub">H U B</span>
+            <span class="brand-sub">HUB</span>
           </span>
         </a>
-        <p class="nav-label">毎日のゲーム習慣</p>
         <nav class="main-nav" aria-label="ページ">
           <a class="nav-link" href="index.html">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -68,7 +67,6 @@
           </p>
           <div class="profile">
             <span id="current-date">今日</span>
-            <span class="avatar" aria-hidden="true">P</span>
           </div>
         </header>
         <div id="app-message" class="app-message" role="status" aria-live="polite"></div>
@@ -80,7 +78,6 @@
 
         <div class="page-header">
           <div>
-            <p class="eyebrow"></p>
             <h1>タスク一覧</h1>
           </div>
           <a class="button button-light" href="games.html">
@@ -90,19 +87,15 @@
         </div>
         <section class="panel task-overview" aria-labelledby="tasks-overview-heading">
           <div>
-            <span class="eyebrow"></span>
             <h2 id="tasks-overview-heading">今日の進み具合</h2>
             <p id="tasks-summary">ゲームを追加すると、ここにタスクが表示されます。</p>
           </div>
-          <span class="overview-star" aria-hidden="true">✦</span>
+          <progress id="daily-progress" max="1" value="0" aria-label="今日のタスク達成率"></progress>
         </section>
         <nav class="task-jump-links" id="task-jump-links" aria-label="ゲームのタスクへ移動"></nav>
         <div class="task-page-grid" id="tasks-list">
         </div>
         <footer class="site-footer">
-          <p>
-            <span aria-hidden="true"></span>
-          </p>
           <p>
             データはこのブラウザーに保存されます。
             <br>

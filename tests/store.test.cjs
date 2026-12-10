@@ -42,12 +42,12 @@ test('first visit is empty and adds each game with exactly two independent defau
     storage
   } = fixture();
   assert.deepEqual(store.read(), {
-    version: 2,
+    version: 3,
     themes: [
-      { id: 'genshin', name: '森' },
-      { id: 'starrail', name: '宇宙' },
-      { id: 'zzz', name: '街' },
-      { id: 'wuwa', name: '海' }
+      { id: 'genshin', name: 'スマホゲーム', art: 'mobile' },
+      { id: 'starrail', name: 'MMORPG', art: 'mmorpg' },
+      { id: 'zzz', name: 'アクション', art: 'action' },
+      { id: 'wuwa', name: 'ストラテジー', art: 'strategy' }
     ],
     games: []
   });
@@ -109,8 +109,29 @@ test('legacy games and completed tasks retain their theme through a rename and r
   assert.throws(() => store.saveTheme(' 森林 '), /登録済み/);
   assert.throws(() => store.saveTheme('森林', theme.id), /登録済み/);
   assert.throws(() => store.saveTheme(' '), /入力/);
-  assert.throws(() => store.saveTheme('未知', 'missing'), /テーマ/);
+  assert.throws(() => store.saveTheme('未知', 'missing'), /ジャンル/);
   assert.equal(storage.getItem(STORAGE_KEY), saved);
+});
+
+test('v2 migration keeps custom names and avoids collisions with new genre labels', () => {
+  const legacy = {
+    version: 2, games: [], themes: [
+      { id: 'genshin', name: '森' }, { id: 'starrail', name: 'レイド' },
+      { id: 'zzz', name: '街' }, { id: 'wuwa', name: '海' },
+      { id: 'custom', name: 'スマホゲーム' }
+    ]
+  };
+  const storage = memoryStorage(JSON.stringify(legacy));
+  const store = createStore({ storage });
+  assert.deepEqual(store.read().themes.map(genre => genre.name),
+    ['スマホゲーム (2)', 'レイド', 'アクション', 'ストラテジー', 'スマホゲーム']);
+  const game = store.addGame('Raid', 'starrail');
+  store.saveTheme('共同レイド', 'starrail', 'strategy');
+  const reopened = createStore({ storage }).read();
+  assert.equal(reopened.games[0].id, game.id);
+  assert.deepEqual(reopened.themes.find(g => g.id === game.theme),
+    { id: 'starrail', name: '共同レイド', art: 'strategy' });
+  assert.throws(() => store.saveTheme('別のジャンル', undefined, 'unlisted'), /画像/);
 });
 
 test('custom tasks can be added and removed; defaults cannot be removed', () => {
@@ -147,7 +168,7 @@ test('input validation rejects empty, excessive and normalized duplicate names w
   for (const duplicate of ['my task', ' Ｍｙ Ｔａｓｋ ', 'ログイン', 'ﾃﾞｲﾘｰﾐｯｼｮﾝ']) {
     assert.throws(() => store.addTask(game.id, duplicate), /登録済み/);
   }
-  assert.throws(() => store.addGame('Other', 'unknown'), /テーマ/);
+  assert.throws(() => store.addGame('Other', 'unknown'), /ジャンル/);
   assert.throws(() => store.setTaskCompleted(game.id, custom.id, 'true'), /完了状態/);
   assert.equal(storage.getItem(STORAGE_KEY), raw);
 });
