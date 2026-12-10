@@ -2545,6 +2545,11 @@ select:focus-visible {
   }
 }
 
+.site-footer > p:only-child {
+  margin-inline-start: auto;
+  text-align: right;
+}
+
 @media (max-width: 540px) {
   .main-content {
     padding: 0 16px;
