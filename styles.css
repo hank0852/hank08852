@@ -532,49 +532,6 @@ a:focus-visible, input:focus-visible, button:focus-visible, summary:focus-visibl
   background: #c3c9dc;
 }
 
-.quest-ticket {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  bottom: 66px;
-  left: 12%;
-  min-width: 231px;
-  padding: 16px 18px;
-  border-radius: 13px;
-  background: #ffffffed;
-  color: #807891;
-  font-size: 8px;
-  letter-spacing: 1px;
-  box-shadow: 0 16px 24px #1d183533;
-  transform: rotate(-7deg);
-}
-
-.ticket-check {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  color: #4b8e76;
-  background: #e3f3ea;
-  border-radius: 9px;
-  font-size: 17px;
-}
-
-.quest-ticket strong {
-  display: block;
-  font-size: 13px;
-  color: #383549;
-  margin-top: 2px;
-  letter-spacing: 1px;
-}
-
-.ticket-star {
-  margin-left: auto;
-  color: #b6a4d4;
-  font-size: 20px;
-}
-
 .hero-coordinate {
   position: absolute;
   right: 4%;
@@ -1943,10 +1900,6 @@ a:focus-visible, input:focus-visible, button:focus-visible, summary:focus-visibl
     z-index: -1;
   }
 
-  .quest-ticket {
-    display: none;
-  }
-
   .hero-coordinate {
     display: none;
   }
@@ -2121,7 +2074,7 @@ select:focus-visible {
 }
 
 .nav-label, .nav-count, .sidebar-message p, .sidebar-message strong, .sidebar-status,
-.breadcrumb, .profile, .eyebrow, .hero-tag, .hero-copy p, .quest-ticket,
+.breadcrumb, .profile, .eyebrow, .hero-tag, .hero-copy p,
 .stat-card p, .stat-note, .stat-link, .text-link, .badge, .game-cover>.badge,
 .game-progress, .game-progress strong, .game-footer, .reminder-link small,
 .small-text, .task-content small, .all-tasks-link, .site-footer,
@@ -2219,6 +2172,10 @@ select:focus-visible {
   padding: 25px;
   margin-bottom: 32px;
   border-top: 3px solid #c5b8ee;
+}
+
+#theme-form {
+  margin-top: 20px;
 }
 
 .form-stack {
@@ -2484,16 +2441,6 @@ select:focus-visible {
 .hero-copy p {
   max-width: 420px;
   min-height: 46px;
-}
-
-.quest-ticket {
-  min-width: 240px;
-  letter-spacing: 0;
-}
-
-.quest-ticket strong {
-  font-size: 13px;
-  letter-spacing: 0;
 }
 
 .hero-tag {

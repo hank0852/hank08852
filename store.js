@@ -11,7 +11,20 @@
   'use strict';
 
   const STORAGE_KEY = 'game-daily-hub:v1';
-  const THEMES = ['genshin', 'starrail', 'zzz', 'wuwa'];
+  const DEFAULT_THEMES = [
+    { id: 'genshin', name: '森' },
+    { id: 'starrail', name: '宇宙' },
+    { id: 'zzz', name: '街' },
+    { id: 'wuwa', name: '海' }
+  ];
+
+  function initialState(games) {
+    return {
+      version: 2,
+      themes: DEFAULT_THEMES.map(theme => ({ ...theme })),
+      games
+    };
+  }
   const DEFAULT_TITLES = {
     daily: 'デイリーミッション',
     login: 'ログイン'
@@ -69,12 +82,26 @@
   }
 
   function validate(data) {
-    if (data && typeof data === 'object' && 'version' in data && data.version !== 1) {
+    if (data && typeof data === 'object' && 'version' in data && data.version !== 2) {
       throw invalidData('未対応のバージョン');
     }
-    if (!hasExactKeys(data, ['version', 'games']) || data.version !== 1 || !Array.isArray(data.games)) {
+    if (!hasExactKeys(data, ['version', 'themes', 'games']) || data.version !== 2 ||
+      !Array.isArray(data.themes) || !Array.isArray(data.games)) {
       throw invalidData('データ形式が不正です');
     }
+    const themeIds = new Set();
+    const themeNames = new Set();
+    for (const theme of data.themes) {
+      if (!hasExactKeys(theme, ['id', 'name']) || typeof theme.id !== 'string' ||
+        !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(theme.id) || themeIds.has(theme.id) ||
+        !validText(theme.name, 80) || themeNames.has(normalized(theme.name))) {
+        throw invalidData('テーマ情報が不正です');
+      }
+      themeIds.add(theme.id);
+      themeNames.add(normalized(theme.name));
+    }
+    if (!DEFAULT_THEMES.every(theme => themeIds.has(theme.id))) throw invalidData('基本テーマが不足しています');
+
     const ids = new Set();
     const names = new Set();
 
@@ -86,7 +113,7 @@
     }
     data.games.forEach(function(game) {
       if (!hasExactKeys(game, ['id', 'name', 'theme', 'tasks']) || !validText(game.name, 80) ||
-        !THEMES.includes(game.theme) || !Array.isArray(game.tasks)) {
+        !themeIds.has(game.theme) || !Array.isArray(game.tasks)) {
         throw invalidData('ゲーム情報が不正です');
       }
       validateId(game.id);
@@ -127,15 +154,15 @@
 
     function read() {
       const raw = storage.getItem(STORAGE_KEY);
-      if (raw === null) return {
-        version: 1,
-        games: []
-      };
+      if (raw === null) return initialState([]);
       let data;
       try {
         data = JSON.parse(raw);
       } catch (error) {
         throw invalidData('JSON の形式が不正です');
+      }
+      if (hasExactKeys(data, ['version', 'games']) && data.version === 1) {
+        data = initialState(data.games);
       }
       return validate(data);
     }
@@ -145,7 +172,7 @@
     }
 
     function newId(data, prefix) {
-      const used = new Set();
+      const used = new Set(data.themes.map(theme => theme.id));
       data.games.forEach(function(game) {
         used.add(game.id);
         game.tasks.forEach(function(task) {
@@ -185,11 +212,30 @@
       return data;
     }
 
+    function saveTheme(name, id) {
+      const title = cleanText(name, 'テーマ名', 80);
+      const data = read();
+      if (data.themes.some(theme => theme.id !== id && normalized(theme.name) === normalized(title))) {
+        throw new Error('同じ名前のテーマは登録済みです。');
+      }
+      let theme;
+      if (id === undefined) {
+        theme = { id: newId(data, 'theme'), name: title };
+        data.themes.push(theme);
+      } else {
+        theme = data.themes.find(item => item.id === id);
+        if (!theme) throw new Error('カードのテーマを選び直してください。');
+        theme.name = title;
+      }
+      save(data);
+      return theme;
+    }
+
     function addGame(name, theme) {
       const title = cleanText(name, 'ゲーム名', 80);
       const selectedTheme = theme === undefined ? 'genshin' : theme;
-      if (!THEMES.includes(selectedTheme)) throw new Error('カードのカラーを選び直してください。');
       const data = read();
+      if (!data.themes.some(item => item.id === selectedTheme)) throw new Error('カードのテーマを選び直してください。');
       if (data.games.some(function(game) {
           return normalized(game.name) === normalized(title);
         })) {
@@ -260,6 +306,7 @@
 
     return {
       read,
+      saveTheme,
       addGame,
       removeGame,
       addTask,

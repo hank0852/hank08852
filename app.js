@@ -2,24 +2,17 @@
 (() => {
   'use strict';
 
-  const themes = {
-    genshin: {
-      label: '森',
-      mark: '✧'
-    },
-    starrail: {
-      label: '宇宙',
-      mark: '✦'
-    },
-    zzz: {
-      label: '街',
-      mark: 'ϟ'
-    },
-    wuwa: {
-      label: '海',
-      mark: '≋'
-    },
-  };
+  const themeMarks = new Map([
+    ['genshin', '✧'],
+    ['starrail', '✦'],
+    ['zzz', 'ϟ'],
+    ['wuwa', '≋']
+  ]);
+
+  function artwork(themeId) {
+    return themeMarks.has(themeId) ? themeId : 'genshin';
+  }
+
   let store;
   let currentState;
   let displayedDate;
@@ -102,7 +95,8 @@
     const box = element('div', 'empty-state');
     const mark = element('span', 'empty-state-mark', '✦');
     mark.setAttribute('aria-hidden', 'true');
-    box.append(mark, element('h3', '', title), element('p', '', description));
+    box.append(mark, element('h3', '', title));
+    if (description) box.append(element('p', '', description));
     if (href) box.append(link(actionText, href, 'button button-primary'));
     return box;
   }
@@ -122,12 +116,14 @@
     return track;
   }
 
-  function gameHeading(game, headingTag = 'h2') {
+  function gameHeading(game, themeName) {
     const row = element('div', 'game-name');
-    const icon = element('span', `game-icon icon-${game.theme}`, themes[game.theme].mark);
+    const art = artwork(game.theme);
+    const icon = element('span', `game-icon icon-${art}`, themeMarks.get(art));
     icon.setAttribute('aria-hidden', 'true');
     const copy = element('div');
-    copy.append(element(headingTag, '', game.name));
+    copy.append(element('h2', '', game.name));
+    if (themeName) copy.append(element('p', '', themeName));
     row.append(icon, copy);
     return row;
   }
@@ -179,7 +175,8 @@
       }
       if (!game.tasks.some(task => task.kind === 'login' && done(task))) {
         const reminder = link('', `tasks.html#game-${game.id}`, 'reminder-link');
-        const icon = element('span', `small-game-icon icon-${game.theme}`, themes[game.theme].mark);
+        const art = artwork(game.theme);
+        const icon = element('span', `small-game-icon icon-${art}`, themeMarks.get(art));
         icon.setAttribute('aria-hidden', 'true');
         const name = element('span', '', game.name);
         name.append(element('small', '', '未ログイン'));
@@ -197,6 +194,11 @@
   function renderGames(state) {
     const list = document.getElementById('games-list');
     if (!list) return;
+    const select = document.getElementById('game-theme');
+    const selectedId = select.value;
+    const themeNames = new Map(state.themes.map(theme => [theme.id, theme.name]));
+    select.replaceChildren(...state.themes.map(theme => new Option(theme.name, theme.id)));
+    if (themeNames.has(selectedId)) select.value = selectedId;
     list.replaceChildren();
     if (!state.games.length) {
       list.append(emptyState('まだゲームがありません', '上のフォームにゲーム名を入力してください。どんなゲームでも登録できます。'));
@@ -206,16 +208,17 @@
       const complete = game.tasks.filter(task => done(task)).length;
       const logged = game.tasks.some(task => task.kind === 'login' && done(task));
       const card = element('article', 'game-card');
-      const cover = element('div', `game-cover cover-${game.theme}`);
+      const art = artwork(game.theme);
+      const cover = element('div', `game-cover cover-${art}`);
       const image = element('img');
-      image.src = `assets/${game.theme}.svg`;
-      image.alt = `${themes[game.theme].label}をテーマにしたイラスト`;
+      image.src = `assets/${art}.svg`;
+      image.alt = '';
       const badge = element('span',
         `badge ${complete === game.tasks.length ? 'badge-success' : 'badge-dark'}`, complete === game
         .tasks.length ? '今日のタスク完了' : logged ? 'ログイン済み' : '未ログイン');
       cover.append(image, badge);
       const body = element('div', 'game-body');
-      body.append(gameHeading(game));
+      body.append(gameHeading(game, themeNames.get(game.theme)));
       const count = element('div', 'game-progress');
       count.append(element('span', '', '今日のタスク'), element('strong', '',
         `${complete} / ${game.tasks.length}`));
@@ -238,7 +241,7 @@
     list.replaceChildren();
     if (jumps) jumps.replaceChildren();
     if (!state.games.length) {
-      list.append(emptyState('タスクはまだありません', 'まずは遊んでいるゲームを登録しましょう。', 'ゲームを追加', 'games.html#add-game-form'));
+      list.append(emptyState('タスクはまだありません', null, 'ゲームを追加', 'games.html#add-game-form'));
       return;
     }
     for (const game of state.games) {
@@ -379,6 +382,19 @@
           `「${name}」を追加しました。基本タスクは2件です。`)) {
           form.reset();
           input.focus();
+        }
+      } else if (form.id === 'theme-form') {
+        event.preventDefault();
+        const input = form.elements.themeName;
+        const select = document.getElementById('game-theme');
+        const rename = event.submitter?.value === 'rename';
+        let theme;
+        if (mutate(() => {
+          theme = store.saveTheme(input.value, rename ? select.value : undefined);
+        }, rename ? 'テーマ名を変更しました。' : 'テーマを追加しました。')) {
+          select.value = theme.id;
+          form.reset();
+          select.focus();
         }
       } else if (form.matches('.custom-task-form')) {
         event.preventDefault();

@@ -42,7 +42,13 @@ test('first visit is empty and adds each game with exactly two independent defau
     storage
   } = fixture();
   assert.deepEqual(store.read(), {
-    version: 1,
+    version: 2,
+    themes: [
+      { id: 'genshin', name: '森' },
+      { id: 'starrail', name: '宇宙' },
+      { id: 'zzz', name: '街' },
+      { id: 'wuwa', name: '海' }
+    ],
     games: []
   });
   assert.equal(storage.getItem(STORAGE_KEY), null);
@@ -73,6 +79,38 @@ test('first visit is empty and adds each game with exactly two independent defau
   const ids = [first, ...first.tasks, second, ...second.tasks].map(item => item.id);
   assert.equal(new Set(ids).size, ids.length);
   ids.forEach(id => assert.match(id, /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/));
+});
+
+test('legacy games and completed tasks retain their theme through a rename and reload', () => {
+  const legacy = {
+    version: 1,
+    games: [{
+      id: 'game_1', name: '原神', theme: 'genshin',
+      tasks: [
+        { id: 'task_1', title: 'デイリーミッション', kind: 'daily', completedOn: null },
+        { id: 'task_2', title: 'ログイン', kind: 'login', completedOn: '2026-10-09' }
+      ]
+    }]
+  };
+  const raw = JSON.stringify(legacy);
+  const storage = memoryStorage(raw);
+  const store = createStore({ storage });
+  assert.deepEqual(store.read().games, legacy.games);
+  assert.equal(storage.getItem(STORAGE_KEY), raw);
+  store.saveTheme('森林', 'genshin');
+  const theme = store.saveTheme('  冒険  ');
+  const game = store.addGame('別のゲーム', theme.id);
+  store.saveTheme('探検', theme.id);
+  const reopened = createStore({ storage }).read();
+  assert.deepEqual(reopened.games, [...legacy.games, game]);
+  const names = new Map(reopened.themes.map(item => [item.id, item.name]));
+  assert.deepEqual(reopened.games.map(item => names.get(item.theme)), ['森林', '探検']);
+  const saved = storage.getItem(STORAGE_KEY);
+  assert.throws(() => store.saveTheme(' 森林 '), /登録済み/);
+  assert.throws(() => store.saveTheme('森林', theme.id), /登録済み/);
+  assert.throws(() => store.saveTheme(' '), /入力/);
+  assert.throws(() => store.saveTheme('未知', 'missing'), /テーマ/);
+  assert.equal(storage.getItem(STORAGE_KEY), saved);
 });
 
 test('custom tasks can be added and removed; defaults cannot be removed', () => {
@@ -109,7 +147,7 @@ test('input validation rejects empty, excessive and normalized duplicate names w
   for (const duplicate of ['my task', ' Ｍｙ Ｔａｓｋ ', 'ログイン', 'ﾃﾞｲﾘｰﾐｯｼｮﾝ']) {
     assert.throws(() => store.addTask(game.id, duplicate), /登録済み/);
   }
-  assert.throws(() => store.addGame('Other', 'unknown'), /カラー/);
+  assert.throws(() => store.addGame('Other', 'unknown'), /テーマ/);
   assert.throws(() => store.setTaskCompleted(game.id, custom.id, 'true'), /完了状態/);
   assert.equal(storage.getItem(STORAGE_KEY), raw);
 });
